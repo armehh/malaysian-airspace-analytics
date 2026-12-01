@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { expectedPerHour, minSnapshots } from './cadence.js';
 
 // Templat laporan Excel bertema dashboard (navy gelap + biru langit).
 // type=hourly  -> lembaran "Ringkasan" (KPI + corak jam dalam sehari) dan "Data" (jadual penuh setiap jam)
@@ -13,7 +14,6 @@ const C = {
   ink: 'FF1B2A38', muted: 'FF5B7388', band: 'FFF3F8FC', line: 'FFD6E2EC', tile: 'FFEAF4FB', warn: 'FFB45309',
 };
 const FONT = 'Calibri';
-const EXPECTED_PER_HOUR = 12; // kutipan setiap 5 minit
 const MONTHS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
 const DAYS = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
 
@@ -137,9 +137,10 @@ function buildHourly(wb, { q, data, airport, generatedAt }) {
   const sumAircraft = rows.reduce((s, r) => s + r.avgAircraft * r.snapshots, 0);
   const avg = totalSnap ? sumAircraft / totalSnap : null;
   const peak = rows.length ? Math.max(...rows.map((r) => r.peakAircraft)) : null;
-  const eligible = rows.filter((r) => r.snapshots >= EXPECTED_PER_HOUR / 2);
+  const eligible = rows.filter((r) => r.snapshots >= minSnapshots(r.hourMyt));
   const busiest = (eligible.length ? eligible : rows).reduce((b, r) => (!b || r.avgAircraft > b.avgAircraft ? r : b), null);
-  const coverage = rows.length ? totalSnap / (rows.length * EXPECTED_PER_HOUR) : null;
+  const expectedTotal = rows.reduce((s, r) => s + expectedPerHour(r.hourMyt), 0);
+  const coverage = expectedTotal ? totalSnap / expectedTotal : null;
   const profile = Array.from({ length: 24 }, (_, h) => {
     const rs = rows.filter((r) => r.dt.getUTCHours() === h);
     const sn = rs.reduce((s, r) => s + r.snapshots, 0);
@@ -195,7 +196,7 @@ function buildHourly(wb, { q, data, airport, generatedAt }) {
   headerRow(wd, 2, ['Tarikh dan jam', 'Hari', 'Purata pesawat', 'Puncak', 'Snapshot', 'Liputan data'], ['left', 'center', 'right', 'right', 'right', 'right']);
   rows.forEach((x, i) => {
     const row = 3 + i, banded = i % 2 === 1;
-    const vals = [x.dt, DAYS[x.dt.getUTCDay()], x.avgAircraft, x.peakAircraft, x.snapshots, x.snapshots / EXPECTED_PER_HOUR];
+    const vals = [x.dt, DAYS[x.dt.getUTCDay()], x.avgAircraft, x.peakAircraft, x.snapshots, x.snapshots / expectedPerHour(x.hourMyt)];
     const fmts = ['yyyy-mm-dd hh:mm', undefined, '0.00', '0', '0', '0%'];
     const aligns = ['left', 'center', 'right', 'right', 'right', 'right'];
     vals.forEach((v, ci) => { const c = wd.getCell(row, ci + 1); c.value = v; bodyCell(c, { fmt: fmts[ci], align: aligns[ci], banded, bold: ci === 0 }); });
@@ -206,7 +207,7 @@ function buildHourly(wb, { q, data, airport, generatedAt }) {
     wd.addConditionalFormatting(dataBar(`C3:C${last}`));
     wd.addConditionalFormatting({ ref: `F3:F${last}`, rules: [{ type: 'cellIs', operator: 'lessThan', formulae: [0.75], style: { font: { color: { argb: C.warn }, italic: true } } }] });
   }
-  noteRow(wd, last + 2, 'Liputan data = snapshot sebenar daripada 12 yang dijangka setiap jam (kutipan setiap 5 minit). Jam berwarna jingga tidak lengkap, contohnya ketika pelayan tidur atau sedang dikemas kini.');
+  noteRow(wd, last + 2, 'Liputan data = snapshot sebenar daripada yang dijangka setiap jam (12 pada kutipan setiap 5 minit, 4 pada kutipan setiap 15 minit). Jam berwarna jingga tidak lengkap, contohnya ketika pelayan tidur atau sedang dikemas kini.');
   pageSetup(wd, { titles: '1:2' });
 }
 

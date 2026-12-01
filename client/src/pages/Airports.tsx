@@ -27,7 +27,7 @@ export default function Airports() {
   const cells = new Map((weekly.data?.data ?? []).map((c) => [`${c.dow}-${c.hour}`, c]));
   const peakVal = Math.max(0, ...(weekly.data?.data ?? []).map((c) => c.avgAircraft));
   const peak = (weekly.data?.data ?? []).find((c) => c.avgAircraft === peakVal && peakVal > 0);
-  const days = (weekly.data?.data ?? []).reduce((a, c) => a + c.snapshots, 0) / 288; // 288 snapshot sehari
+  const days = (hourly.data?.data ?? []).filter((h) => h.snapshots > 0).length / 24; // jam berdata / 24, tidak bergantung pada kadens
   const chartData = fillHourGaps(hourly.data?.data ?? []); // jam tanpa data menjadi titik kosong, supaya garis terputus
   const hasGap = chartData.some((p) => p.avgAircraft === null);
 

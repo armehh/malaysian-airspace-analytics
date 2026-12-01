@@ -1,14 +1,14 @@
 import { Area, AreaChart, CartesianGrid, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useApi, type Overview as Data } from '../lib/api';
 import TopRecords from '../components/TopRecords';
+import { minSnapshots } from '../lib/cadence';
 
-const MIN_SNAPSHOTS = 6; // jangkaan 12 sejam; kurang daripada ini = jam tidak lengkap
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function TodayDot(p: any) {
   const { cx, cy, payload, index } = p;
   if (cx == null || cy == null) return <g key={index} />;
-  const partial = payload.snapshots < MIN_SNAPSHOTS;
+  const partial = payload.snapshots < minSnapshots(payload.hourMyt);
   return <circle key={index} cx={cx} cy={cy} r={4.5} fill={partial ? '#0f2233' : '#5cc8ff'} stroke={partial ? '#f2b441' : '#0f2233'} strokeWidth={2} />;
 }
 
@@ -58,7 +58,7 @@ export default function Overview() {
         </div>
         {!hasUsual && <p className="note">Garis "Paras biasa" akan muncul selepas collector mengumpul data melebihi sehari.</p>}
         {trend.length < 6 && <p className="note">Data masih sedikit ({trend.length} jam). Carta akan lebih bermakna selepas beberapa hari.</p>}
-        <p className="caption">Purata pesawat yang diperhatikan feed ADS-B awam, bukan jumlah rasmi penerbangan. Titik berbulatan kosong ialah jam dengan data tidak lengkap (kurang {MIN_SNAPSHOTS} snapshot).</p>
+        <p className="caption">Purata pesawat yang diperhatikan feed ADS-B awam, bukan jumlah rasmi penerbangan. Titik berbulatan kosong ialah jam dengan data tidak lengkap (kurang separuh daripada snapshot yang dijangka).</p>
       </section>
 
       <TopRecords />

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useApi, type Density } from '../lib/api';
+import { SNAPSHOTS_PER_DAY_NOW } from '../lib/cadence';
 import '../airports.css';
 import '../heatmap.css';
 
@@ -62,7 +63,7 @@ export default function Heatmap() {
       <div ref={el} className="map" />
       {error && !data && <p className="msg error">Tidak dapat memuatkan data: {error}. Server percuma Render mungkin sedang bangun.</p>}
       {data && data.data.length === 0 && <p className="note">Belum ada data untuk tempoh ini.</p>}
-      {data && data.snapshots > 0 && data.snapshots < 288 && days > 1 && (
+      {data && data.snapshots > 0 && data.snapshots < SNAPSHOTS_PER_DAY_NOW && days > 1 && (
         <p className="note">Data baru {data.snapshots} snapshot, jadi tempoh {days} hari belum penuh.</p>
       )}
       <p className="caption">Setiap petak ialah sel grid kira-kira 11 km. Warna biru ke merah menunjukkan bilangan kedudukan yang diperhatikan feed ADS-B awam (skala punca kuasa dua), bukan laluan penerbangan. Liputan bergantung pada penerima sukarelawan.</p>

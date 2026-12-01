@@ -1,5 +1,6 @@
 // Laporan PDF ringkas (pdfkit) untuk eksport: type=hourly (corak 24 jam) atau type=airlines (ranking).
 import PDFDocument from 'pdfkit';
+import { expectedPerHour, minSnapshots } from './cadence.js';
 
 export const PDF_MIME = 'application/pdf';
 export const pdfFilename = (name) => name.replace(/\.csv$/i, '.pdf');
@@ -9,8 +10,6 @@ const MONTHS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', '
 const C = { navy: '#131f2d', sky: '#7fc4fb', band: '#eef4fb', zebra: '#f5f8fc', ink: '#1b2430', grey: '#5b6877', line: '#d9e1ea', bar: '#86c5fb' };
 const MARGIN = 40;
 const ROW_H = 16;
-const SNAPSHOTS_PER_HOUR = 12;
-const MIN_SNAPSHOTS = 6; // di bawah ini, jam dianggap tidak lengkap (sama seperti dashboard)
 
 // Fon piawai PDF hanya menyokong Latin-1.
 const safe = (s) => String(s ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
@@ -114,7 +113,7 @@ const cellText = (doc, text, x, y, w, { align = 'left', bold = false, color = C.
 
 function hourlyReport(doc, { q, data, airport }) {
   const rows = data
-    .map((x) => ({ ...parseHour(x.hourMyt), avg: Number(x.avgAircraft), peak: Number(x.peakAircraft), snaps: Number(x.snapshots) }))
+    .map((x) => ({ ...parseHour(x.hourMyt), label: x.hourMyt, avg: Number(x.avgAircraft), peak: Number(x.peakAircraft), snaps: Number(x.snapshots) }))
     .filter((x) => x.hh && x.snaps > 0);
   const scope = airport ? `${airport.code}${airport.name ? ` \u00B7 ${airport.name}` : ''}` : 'Semua pesawat';
 
@@ -130,9 +129,10 @@ function hourlyReport(doc, { q, data, airport }) {
   const totalSnaps = rows.reduce((a, x) => a + x.snaps, 0);
   const overall = rows.reduce((a, x) => a + x.avg * x.snaps, 0) / totalSnaps;
   const peak = rows.reduce((a, x) => Math.max(a, x.peak), 0);
-  const pool = rows.filter((x) => x.snaps >= MIN_SNAPSHOTS);
+  const pool = rows.filter((x) => x.snaps >= minSnapshots(x.label));
   const busiest = (pool.length ? pool : rows).reduce((best, x) => (!best || x.avg > best.avg ? x : best), null);
-  const coverage = Math.min(1, totalSnaps / (rows.length * SNAPSHOTS_PER_HOUR));
+  const expectedTotal = rows.reduce((a, x) => a + expectedPerHour(x.label), 0);
+  const coverage = Math.min(1, totalSnaps / expectedTotal);
   kpis(doc, [
     { label: 'Purata pesawat', value: fmt(overall, 1) },
     { label: 'Puncak', value: String(peak) },
@@ -170,7 +170,7 @@ function hourlyReport(doc, { q, data, airport }) {
     }
     return cellText(doc, c.key === 'peak' ? p.peak : p.days, x, y, w, { align: 'right' });
   });
-  note(doc, 'Purata dikira berwajaran mengikut bilangan snapshot setiap jam. Jam yang tiada data dibiarkan kosong. Liputan data = jumlah snapshot dibahagi (bilangan jam berdata x 12).');
+  note(doc, 'Purata dikira berwajaran mengikut bilangan snapshot setiap jam. Jam yang tiada data dibiarkan kosong. Liputan data = jumlah snapshot dibahagi jumlah snapshot yang dijangka bagi jam berdata (12 sejam pada kutipan 5 minit, 4 sejam pada 15 minit).');
 }
 
 function airlinesReport(doc, { q, data }) {

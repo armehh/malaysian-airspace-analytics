@@ -1,6 +1,6 @@
 # Malaysian Airspace Analytics
 
-Merekod aktiviti pesawat di ruang udara Malaysia setiap 5 minit ke PostgreSQL, kemudian memaparkannya sebagai dashboard analitik sejarah.
+Merekod aktiviti pesawat di ruang udara Malaysia secara berkala (setiap 5 minit, kemudian 15 minit) ke PostgreSQL, kemudian memaparkannya sebagai dashboard analitik sejarah.
 
 > Angka ialah **pesawat yang diperhatikan oleh feed ADS-B awam**, bukan jumlah rasmi penerbangan. Liputan feed bergantung pada penerima sukarelawan, jadi sesetengah kawasan mungkin kurang tepat.
 
@@ -12,22 +12,23 @@ Merekod aktiviti pesawat di ruang udara Malaysia setiap 5 minit ke PostgreSQL, k
 ## Seni bina
 
 ```
-cron-job.org ──(POST setiap 5 min)──> Render: API (Node/Express) ──> Neon: PostgreSQL
+cron-job.org ──(POST tiap 15 min)──> Render: API (Node/Express) ──> Neon: PostgreSQL
 cron-job.org ──(POST sekali sehari)──>        |  /api/maintenance
                                               ^
 Render: Dashboard (React, laman statik) ──────┘  (GET /api/stats/*)
 ```
 
-Penjadual luaran digunakan kerana pelan percuma Render tidur bila tiada permintaan. Panggilan setiap 5 minit juga menjaga API sentiasa terjaga. Satu job harian lagi memanggil `/api/maintenance` untuk ringkasan setiap jam dan retensi data.
+Penjadual luaran digunakan kerana pelan percuma Render tidur bila tiada permintaan. Panggilan berkala juga menjaga API sentiasa terjaga. Kadens asalnya 5 minit dan diturunkan kepada 15 minit (cron ditukar pada atau selepas 2 Dis 2026, 12:00 MYT) untuk menjimatkan jam pengiraan Neon (lihat Had yang diketahui). Satu job harian lagi memanggil `/api/maintenance` untuk ringkasan setiap jam dan retensi data.
 
 ## Ciri semasa
 
 - **Collector**: mengambil snapshot pesawat dari tiga wilayah (Semenanjung, Sarawak, Sabah) dengan fallback antara beberapa feed
 - **Ringkasan**: bilangan pesawat sekarang, syarikat penerbangan, pesawat tertinggi dan terlaju, trend 24 jam, status collector
-- **Lapangan terbang**: ranking, carta setiap jam, dan grid corak mingguan (hari × jam) bagi setiap lapangan terbang
+- **Lapangan terbang**: ranking, carta setiap jam (jam tanpa data ditunjukkan sebagai garis terputus), dan grid corak mingguan (hari × jam) bagi setiap lapangan terbang
 - **Syarikat**: ranking dan carta campuran syarikat mengikut masa
 - **Peta**: kepadatan kedudukan pesawat (24 jam, 7 hari, 30 hari)
-- **Eksport**: muat turun CSV (data mentah) dan Excel bertema (`.xlsx` dengan ringkasan KPI, bar data dan penapis) untuk jadual jam dan ranking syarikat
+- **Rekod pesawat**: top 10 pesawat paling tinggi dan paling laju (7 hari, 30 hari, semua masa) pada halaman Ringkasan
+- **Eksport**: satu menu "Muat turun" (Excel, CSV, PDF) untuk jadual jam dan ranking syarikat. CSV ialah data mentah, Excel bertema (`.xlsx` dengan ringkasan KPI, bar data dan penapis), PDF dibina dengan `pdfkit`
 - **Ringkasan setiap jam dan retensi**: jadual `hourly_stats` menyimpan ringkasan kekal, manakala data mentah (`observations`) dipadam selepas 30 hari
 
 Lihat [PROGRESS.md](PROGRESS.md) untuk status terkini dan perkara yang akan datang.
@@ -47,7 +48,7 @@ Lihat [PROGRESS.md](PROGRESS.md) untuk status terkini dan perkara yang akan data
 | Lapisan | Pilihan |
 |---|---|
 | Pangkalan data | PostgreSQL (Neon, wilayah Singapore) |
-| API | Node.js 20+, Express 5, Zod, `pg`, `exceljs` (eksport Excel) |
+| API | Node.js 20+, Express 5, Zod, `pg`, `exceljs` (eksport Excel), `pdfkit` (eksport PDF) |
 | Dashboard | React, TypeScript, Vite, Recharts, Leaflet |
 | Ujian | Vitest, Supertest |
 | Hos | Render (API dan laman statik), cron-job.org (penjadual) |
@@ -112,7 +113,7 @@ Server tempatan memerlukan `server/.env` (salin `.env.example`; `CORS_ORIGIN=htt
 |---|---|---|
 | POST | `/api/collect` | Ambil snapshot (perlu header `x-collector-secret`) |
 | POST | `/api/maintenance` | Ringkas data ke `hourly_stats` dan padam `observations` lebih 30 hari (perlu header `x-collector-secret`) |
-| GET | `/api/health` | Semak hidup + sambungan DB |
+| GET | `/api/health` | Semak hidup + sambungan DB (503 jika DB tidak tersedia, proses kekal hidup) |
 | GET | `/api/stats/overview` | Ringkasan terkini + trend 24 jam vs paras biasa |
 | GET | `/api/stats/hourly?airport=KUL&from=&to=` | Purata pesawat setiap jam (masa Malaysia). Membaca `hourly_stats`, jadi sejarah kekal selepas 30 hari |
 | GET | `/api/stats/airports` | Senarai lapangan terbang |
@@ -123,6 +124,8 @@ Server tempatan memerlukan `server/.env` (salin `.env.example`; `CORS_ORIGIN=htt
 | GET | `/api/stats/density?from=&to=&grid=0.1` | Kiraan kedudukan pesawat mengikut grid darjah (untuk peta) |
 | GET | `/api/stats/export.csv?type=hourly&airport=KUL` | Muat turun CSV. `type` ialah `hourly` atau `airlines`; `airport`, `from`, `to`, `top` pilihan. Julat dan had sama seperti endpoint JSON |
 | GET | `/api/stats/export.xlsx?type=hourly&airport=KUL` | Muat turun Excel bertema. Parameter dan had sama seperti `export.csv`. `type=hourly` memberi helaian Ringkasan dan Data, `type=airlines` memberi helaian Ranking |
+| GET | `/api/stats/export.pdf?type=hourly&airport=KUL` | Muat turun PDF. Parameter sama seperti `export.csv`. Dibina dengan `pdfkit` daripada query data yang sama dengan CSV dan Excel |
+| GET | `/api/stats/records?metric=altitude&period=all&limit=10` | Top pesawat paling tinggi atau paling laju. `metric`: `altitude` (meter) atau `speed` (km/j). `period`: `week`, `month` atau `all`. `limit`: 1 hingga 20, lalai 10. Parameter tidak sah memberi 400 |
 | GET | `/api/stats/collector` | Kadar kejayaan collector |
 
 `from` dan `to` ialah tarikh ISO. Lalai ialah 7 hari terakhir, maksimum 90 hari.
@@ -135,7 +138,9 @@ Server tempatan memerlukan `server/.env` (salin `.env.example`; `CORS_ORIGIN=htt
 2. Meringkaskan semua jam yang akan dipadam.
 3. Memadam `observations` yang lebih 30 hari.
 
-`hourly_stats` mempunyai satu baris bagi setiap (jam, lapangan terbang): `snapshots`, `aircraft_sum` dan `peak_aircraft`. Baris dengan `airport = '*'` mewakili semua pesawat. Purata dikira sebagai `aircraft_sum / snapshots`, jadi snapshot tanpa pesawat dikira 0, sama seperti `/hourly`. Jadual `snapshots` tidak dipadam kerana kecil (288 baris sehari).
+Sebelum pemadaman, maintenance juga mengemas kini jadual `records` (lihat bahagian Rekod pesawat paling tinggi dan paling laju).
+
+`hourly_stats` mempunyai satu baris bagi setiap (jam, lapangan terbang): `snapshots`, `aircraft_sum` dan `peak_aircraft`. Baris dengan `airport = '*'` mewakili semua pesawat. Purata dikira sebagai `aircraft_sum / snapshots`, jadi snapshot tanpa pesawat dikira 0, sama seperti `/hourly`. Jadual `snapshots` tidak dipadam kerana kecil (288 baris sehari pada 5 minit, 96 pada 15 minit).
 
 `/api/stats/hourly` membaca `hourly_stats` untuk jam penuh yang sudah diringkaskan. Data mentah hanya diimbas di dua hujung julat yang belum diringkaskan (jam separa di permulaan dan jam terkini), kerana ringkasan dijalankan sekali sehari. Hasilnya sama dengan pengiraan penuh daripada data mentah, dan sejarah jam demi jam kekal selepas data mentah dipadam.
 
@@ -144,18 +149,31 @@ Ujian manual (tempatan):
 $s = (Get-Content server\.env | Select-String '^COLLECTOR_SECRET=').Line.Split('=',2)[1]
 curl.exe -s -X POST -H "x-collector-secret: $s" http://localhost:3000/api/maintenance
 ```
-Jangkaan: `{"ok":true,"summarizedRows":...,"deletedObservations":0,...}`.
+Jangkaan: `{"ok":true,"summarizedRows":...,"deletedObservations":0,"recordsUpdated":...,...}`.
+
+## Rekod pesawat paling tinggi dan paling laju
+
+Panel "Top 10" pada halaman Ringkasan menunjukkan pesawat tertinggi (meter) dan terlaju (km/j) untuk 7 hari, 30 hari atau semua masa, satu baris bagi setiap pesawat. Ia dibaca melalui `GET /api/stats/records`.
+
+- **Jadual `records`** (`server/sql/003_records.sql`): kunci utama `(metric, icao24)`, satu baris bagi setiap pesawat bagi setiap metrik. Disimpan berasingan kerana `observations` dipadam selepas 30 hari, sedangkan rekod "semua masa" mesti kekal.
+- **Dikemas kini oleh maintenance** sebelum pemadaman, dan hanya menaikkan nilai (`WHERE EXCLUDED.value > records.value`). Jika `records` kosong, ia diisi daripada semua data sedia ada.
+- **`period=week` dan `month`** dikira daripada `observations` (7 dan 30 hari). **`period=all`** menggabungkan `records` dengan data terkini selepas jam terakhir yang diringkaskan.
+- **Tapis nilai luar biasa**: ketinggian dalam (0, 15,500] m dan kelajuan dalam (0, 1,200] km/j. Satu nilai hanya dikira jika pesawat yang sama mempunyai pemerhatian bersebelahan dalam tetingkap `NEIGHBOR_MINUTES` (mesti lebih besar daripada selang kadens collector) dengan nilai sekurang-kurangnya 80% daripadanya.
+- **Had**: beberapa pesawat Vietjet muncul pada sekitar 14,300 m (kira-kira 47,000 kaki), yang nampak seperti ralat feed sistematik dan belum ditapis. Jet korporat pada ketinggian hampir sama dianggap munasabah.
 
 ## Keputusan reka bentuk
 
 1. **Purata mengira snapshot tanpa pesawat sebagai 0** (`LEFT JOIN`). Jika tidak, jam yang sunyi akan nampak lebih sibuk daripada sebenar.
-2. **Larian gagal tidak mencipta snapshot.** Jurang data kekal sebagai jurang, bukan 0. Setiap titik carta membawa bilangan `snapshots` (jangkaan 12 sejam) supaya jam tidak lengkap boleh ditandakan.
+2. **Larian gagal tidak mencipta snapshot.** Jurang data kekal sebagai jurang, bukan 0. Setiap titik carta membawa bilangan `snapshots` (jangkaan 12 sejam pada kadens 5 minit, 4 sejam pada 15 minit, mengikut `cadence.js`) supaya jam tidak lengkap boleh ditandakan.
 3. **Pesawat di darat dibuang**, supaya "ruang udara" bermaksud pesawat di udara.
 4. **Semua masa dikumpul dalam Asia/Kuala_Lumpur di SQL**, bukan di pelayar.
 5. **Penjadual luaran**, kerana pelan percuma Render tidur dan GitHub Actions cron boleh lewat beberapa minit.
 6. **Ringkas dahulu, baru padam.** Data mentah hanya dipadam selepas jamnya diringkaskan ke `hourly_stats`, dan ringkasan disahkan terhadap data mentah dengan query padanan (spot-check).
 7. **`/hourly` hibrid.** Ringkasan dibaca untuk jam penuh yang sudah diringkaskan, data mentah untuk selebihnya, supaya hasil sentiasa terkini dan sejarah lama kekal.
 8. **Ringkasan mesti pulih sendiri selepas gangguan.** Tetingkap tetap 48 jam tidak cukup bila collector atau cron terhenti lebih lama, kerana jam yang terlepas jatuh di luar tetingkap dan `/hourly` menganggapnya sudah diringkaskan (dipaparkan sebagai 0 pesawat). Maintenance kini bermula dari jam terakhir yang diringkaskan.
+9. **Kadens 15 minit.** Pada 5 minit Neon tidak sempat tidur (kira-kira 6 CU-jam sehari), jadi kuota 100 CU-jam sebulan habis dalam kira-kira 17 hari. Pada 15 minit dianggar kira-kira 64 CU-jam sebulan. Jangkaan snapshot sejam bergantung pada tarikh (`server/src/lib/cadence.js` dan `client/src/lib/cadence.ts`), jadi pemalar itu mesti sepadan dengan masa cron ditukar.
+10. **API kekal hidup bila DB tiada.** Server mula mendengar dahulu, kemudian cuba `migrate` setiap 60 saat sehingga berjaya, dan `/api/health` memberi 503 sementara itu. Sebelum ini `migrate` yang gagal meruntuhkan seluruh servis.
+11. **Top 10 dalam jadual berasingan**, bukan daripada `observations` sahaja, supaya rekod melepasi had retensi 30 hari.
 
 ## Hasil ukuran dan pelajaran
 
@@ -167,14 +185,17 @@ Diukur pada data sekitar 9 hari (termasuk jurang 52 jam), 19 November 2026. Ukur
 | Ringkasan lawan data mentah | Spot-check 24 jam (267 snapshot, 13,259 jumlah pesawat): 0 percanggahan untuk semua pesawat dan untuk KUL |
 | Masa query `/hourly` (KUL, 7 hari, kira-kira 4.6 hari berdata) | Query lama 5.96 ms, query baharu 1.92 ms (Execution Time terendah daripada larian berulang, `EXPLAIN (ANALYZE, BUFFERS)` di Neon). Skrip: `explain-hourly.sql` |
 | Masa query pada data sintetik 30 hari (tempatan, kira-kira 408,000 baris) | 7 hari: 17 ms ke 3 ms. 30 hari: 55 ms ke 5 ms. Hasil sama pada 32 kombinasi julat dan lapangan terbang |
-| Anggaran storan | Kira-kira 13,300 baris `observations` sehari, kira-kira 0.4 juta selepas 30 hari |
+| Anggaran storan | Kira-kira 13,300 baris `observations` sehari, kira-kira 0.4 juta selepas 30 hari (pada kadens 5 minit) |
+| Kadar kejayaan collector, 1 Dis (selepas 08:00 MYT) | 9 larian, 6 berjaya, 3 gagal (kira-kira 67%). Kegagalan: 429, 403 dan timeout daripada feed awam |
+| Jam pengiraan Neon | Pada 5 minit kira-kira 6 CU-jam sehari (kuota 100 CU-jam habis dalam kira-kira 17 hari, sepadan dengan kejadian 29 Nov). Pada 15 minit dianggar kira-kira 64 CU-jam sebulan, belum diukur |
 
 Pada data beberapa hari kedua-dua query ringan. Faedah sebenar jadual ringkasan ialah sejarah jam demi jam yang kekal selepas data mentah dipadam.
 
-### Dua kejadian sebenar
+### Tiga kejadian sebenar
 
 1. **Collector terhenti kira-kira 52 jam (16 hingga 18 Nov).** Jadual `airspace-collect` di cron-job.org tersilap ditetapkan sekali sehari. Data ADS-B awam tidak boleh diambil semula, jadi jurang itu kekal sebagai jurang dalam data, bukan diisi dengan 0. Pelajaran: selepas mengubah jadual cron, sahkan "Next execution" dan larian berjaya yang pertama.
 2. **Jam sifar palsu pada `/hourly`.** `hourly_stats` berhenti pada 16 Nov 03:00 MYT, jadi jam 04:00 hingga 11:00 tidak pernah diringkaskan dan carta KUL menunjukkan 0 pesawat, angka palsu dan bukan trafik sebenar. Punca (yakin separa): maintenance hanya meringkaskan 48 jam terakhir, jadi jam yang terlepas semasa gangguan jatuh di luar tetingkap itu, dan query hibrid menganggap jam di tengah julat sudah diringkaskan. Data dibetulkan dengan upsert sekali jalan dan disahkan terhadap `observations`, kemudian maintenance dibetulkan supaya bermula dari jam terakhir yang diringkaskan. Pembetulan kekal diuji dengan pool tiruan dan CI. Larian harian sebenar pertama selepas pembetulan (20 Nov 04:00 MYT) berjaya dan `max(hour)` sepadan dengan jangkaan. Laluan pemulihan gangguan lebih 48 jam sendiri hanya diuji dengan pool tiruan, kerana belum ada gangguan baharu. Pelajaran: ringkasan yang idempotent mesti boleh pulih daripada gangguan yang lebih panjang daripada tetingkapnya, dan sentiasa sahkan ringkasan terhadap data mentah.
+3. **Kuota pengiraan Neon habis (29 Nov hingga 1 Dis).** Neon pelan percuma mengehadkan 100 CU-jam sebulan dan kuota habis sekitar 29 Nov malam. DB, API dan collector terhenti kira-kira 35 jam sehingga kuota ditetapkan semula (1 Dis). Semasa permulaan, `migrate()` melempar ralat dan meruntuhkan servis Render, dan cron-job.org melumpuhkan job collector selepas kegagalan berulang. Data yang tidak dikumpul tidak boleh diambil semula, jadi jurang kekal. Dibetulkan dengan `20ed9cb` (server kekal hidup tanpa DB), collector didayakan semula secara manual, dan kadens diturunkan kepada 15 minit. Pelajaran: permulaan servis tidak patut bergantung pada DB, dan kos kadens mesti dikira terhadap kuota percuma sebelum dipilih.
 
 ## Had yang diketahui
 
@@ -183,6 +204,9 @@ Pada data beberapa hari kedua-dua query ringan. Faedah sebenar jadual ringkasan 
 - Corak mingguan hanya bermakna selepas beberapa minggu pengumpulan.
 - **"Tidak dikenal pasti"**: kira-kira separuh pemerhatian tiada callsign, dan separuh lagi menggunakan nombor pendaftaran pesawat (9M-, N, T7-, VP-, VH-, HS-) sebagai callsign, iaitu penerbangan am dan jet korporat. Bukan syarikat penerbangan komersial yang tiada dalam pemetaan. Syarikat disimpan semasa pengumpulan, jadi perubahan pemetaan hanya terpakai pada data masa depan.
 - Selepas 30 hari, data mentah (`observations`) dipadam. `/hourly` terus memberi sejarah jam demi jam daripada `hourly_stats`, tetapi endpoint yang masih membaca `observations` (`/airports/compare`, `/airports/:code/weekly`, `/airlines`, `/airlines/timeseries`, `/density`) hanya merangkumi 30 hari terakhir.
+- Kadar kejayaan feed awam turun kepada kira-kira 67% pada 1 Dis kerana had kadar (HTTP 429/403) dan timeout. Ini bukan ralat kod. Dijangka berkurang pada kadens 15 minit.
+- Pelan percuma Neon (100 CU-jam sebulan) pernah habis (29 Nov hingga 1 Dis, kira-kira 35 jam data hilang). Pada kadens 15 minit resolusi data separuh daripada 5 minit.
+- Nilai top 10 ialah apa yang dilaporkan feed. Had nilai dikenakan, tetapi ralat sistematik (contohnya beberapa pesawat Vietjet pada sekitar 14,300 m) belum ditapis.
 - Semak terma penggunaan setiap penyedia feed sebelum menggunakan data ini secara komersial.
 
 ## Ujian
@@ -203,3 +227,5 @@ npm run build
 ```
 
 CI (`.github/workflows/ci.yml`) menjalankan dua job: `server` (ujian dengan Postgres 16) dan `client` (`npm ci`, `npm test`, `npm run build`).
+
+Keputusan terakhir (1 Dis 2026): server 69 ujian lulus dengan Postgres (tanpa Postgres, ujian bergantung DB dilangkau dan dijalankan oleh CI), client 37 lulus, CI #39 hijau. Tiada ujian server khusus untuk `records.js` dalam repo lagi.

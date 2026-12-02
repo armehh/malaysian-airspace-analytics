@@ -14,7 +14,7 @@ const METRIC = {
 };
 // Satu nilai hanya diterima jika pesawat yang sama ada pemerhatian bersebelahan (dalam NEIGHBOR_MINUTES) dengan nilai
 // sekurang-kurangnya NEIGHBOR_RATIO daripadanya. Ini membuang lonjakan tunggal dan pesawat yang hanya dilihat sekali.
-const NEIGHBOR_MINUTES = 10;
+const NEIGHBOR_MINUTES = 20;
 const NEIGHBOR_RATIO = 0.8;
 
 // Calon terbaik setiap pesawat dalam [$1, $2). Pemerhatian jiran diambil sedikit di luar julat supaya hujung julat tidak hilang.

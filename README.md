@@ -207,7 +207,7 @@ Pada data beberapa hari kedua-dua query ringan. Faedah sebenar jadual ringkasan 
 - Kadar kejayaan feed awam turun kepada kira-kira 67% pada 1 Dis kerana had kadar (HTTP 429/403) dan timeout. Ini bukan ralat kod. Dijangka berkurang pada kadens 15 minit.
 - Pelan percuma Neon (100 CU-jam sebulan) pernah habis (29 Nov hingga 1 Dis, kira-kira 35 jam data hilang). Pada kadens 15 minit resolusi data separuh daripada 5 minit.
 - Nilai top 10 ialah apa yang dilaporkan feed. Had nilai dikenakan, tetapi ralat sistematik (contohnya beberapa pesawat Vietjet pada sekitar 14,300 m) belum ditapis.
-- Semak terma penggunaan setiap penyedia feed sebelum menggunakan data ini secara komersial.
+- Semua sumber data mensyaratkan kegunaan bukan komersial atau penyelidikan (lihat [Kredit dan sumber data](#kredit-dan-sumber-data)). Projek ini ialah projek akademik. Semak terma asal setiap penyedia sebelum sebarang kegunaan komersial.
 
 ## Ujian
 
@@ -229,3 +229,23 @@ npm run build
 CI (`.github/workflows/ci.yml`) menjalankan dua job: `server` (ujian dengan Postgres 16) dan `client` (`npm ci`, `npm test`, `npm run build`).
 
 Keputusan terakhir (1 Dis 2026): server 69 ujian lulus dengan Postgres (tanpa Postgres, ujian bergantung DB dilangkau dan dijalankan oleh CI), client 37 lulus, CI #39 hijau. Tiada ujian server khusus untuk `records.js` dalam repo lagi.
+
+## Kredit dan sumber data
+
+Data pesawat dikumpul daripada feed ADS-B awam berikut. Collector menggunakan sandaran automatik, jadi mana-mana satu boleh menjadi sumber bagi sesuatu snapshot.
+
+| Sumber | Nota syarat (ringkasan, disemak 2 Dis 2026) |
+|---|---|
+| [adsb.lol](https://adsb.lol) | Feed utama. Data berlesen ODbL 1.0 (atribusi diperlukan) |
+| [airplanes.live](https://airplanes.live) | API untuk kegunaan bukan komersial, tanpa SLA atau jaminan uptime |
+| [adsb.fi](https://adsb.fi) | Data terbuka untuk kegunaan peribadi dan bukan komersial |
+| [OpenSky Network](https://opensky-network.org) | Penyelidikan dan kegunaan bukan komersial. Penerbitan yang menggunakan datanya (termasuk laman web) patut memetik "The OpenSky Network, https://opensky-network.org" |
+
+- Peta: petak &copy; [penyumbang OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
+- Pustaka: React, Vite, Recharts, Leaflet, Express, `pg`, `exceljs`, `pdfkit`. Pangkalan data di Neon, hos di Render, penjadual cron-job.org.
+- Semua sumber data di atas mensyaratkan kegunaan bukan komersial atau penyelidikan. Projek ini ialah projek akademik dan dilabel sedemikian dalam dashboard. Syarat penyedia boleh berubah, jadi semak terma asal sebelum sebarang kegunaan komersial.
+- Atribusi turut dipaparkan pada footer dashboard dan pada nota "Sumber" dalam eksport PDF dan Excel.
+
+### Projek berkaitan
+
+[KenalLangit](https://kenal-langit-2-0.onrender.com) ([kod](https://github.com/armehh/kenal-langit-2.0)) ialah app pembelajaran kod lapangan terbang Malaysia (peta, kuiz, kad belajar). Ia memaparkan waktu paling sibuk setiap lapangan terbang daripada API projek ini (`/api/stats/hourly`) dan memaut kembali ke dashboard ini.

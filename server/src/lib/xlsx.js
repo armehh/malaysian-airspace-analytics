@@ -55,7 +55,12 @@ function metaRows(ws, startRow, pairs, { labelEnd = 1, lastCol = 6 } = {}) {
     ws.mergeCells(r, labelEnd + 1, r, lastCol);
     ws.getCell(r, labelEnd + 1).value = v;
     ws.getCell(r, labelEnd + 1).font = { name: FONT, size: 11, color: { argb: C.ink } };
-    ws.getCell(r, labelEnd + 1).alignment = { horizontal: 'left' };
+    ws.getCell(r, 1).alignment = { vertical: 'top' };
+    let width = 0;
+    for (let c = labelEnd + 1; c <= lastCol; c += 1) width += ws.getColumn(c).width || 10;
+    ws.getCell(r, labelEnd + 1).alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+    const lines = Math.max(1, Math.ceil(String(v).length / (width * 1.05)));
+    if (lines > 1) ws.getRow(r).height = 15 * lines;
   });
   return startRow + pairs.length;
 }
@@ -155,7 +160,7 @@ function buildHourly(wb, { q, data, airport, generatedAt }) {
     ['Julat', `${fmtDate(q.from)} hingga ${fmtDate(q.to)} (masa Malaysia)`],
     ['Lapangan terbang', where],
     ['Dijana pada', `${fmtDateTime(generatedAt)} (masa Malaysia)`],
-    ['Sumber', 'Feed ADS-B awam. Angka ialah pesawat yang diperhatikan, bukan jumlah rasmi penerbangan.'],
+    ['Sumber', 'Feed ADS-B awam (adsb.lol, airplanes.live, adsb.fi, OpenSky Network). Angka ialah pesawat yang diperhatikan, bukan jumlah rasmi penerbangan.'],
   ]) + 1;
   r = tiles(ws, r, [[1, 2], [3, 3], [4, 5], [6, 6]], [
     { label: 'Purata pesawat', value: avg, fmt: '0.0' },
@@ -223,7 +228,7 @@ function buildAirlines(wb, { q, data, generatedAt }) {
     ['Julat', `${fmtDate(q.from)} hingga ${fmtDate(q.to)} (masa Malaysia)`],
     ['Senarai', `${data.length} syarikat teratas mengikut bilangan pemerhatian`],
     ['Dijana pada', `${fmtDateTime(generatedAt)} (masa Malaysia)`],
-    ['Sumber', 'Feed ADS-B awam. Syarikat dikenal pasti daripada awalan callsign.'],
+    ['Sumber', 'Feed ADS-B awam (adsb.lol, airplanes.live, adsb.fi, OpenSky Network). Syarikat dikenal pasti daripada awalan callsign.'],
   ], { labelEnd: 2, lastCol: 5 }) + 1;
   r = tiles(ws, r, [[1, 2], [3, 3], [4, 5]], [
     { label: 'Syarikat teratas', value: top ? top.airline : '-', small: true },

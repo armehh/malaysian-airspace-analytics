@@ -68,7 +68,7 @@ Collector didahulukan kerana data tidak boleh diambil semula.
 
 | Risiko | Mitigasi |
 |---|---|
-| Terma penggunaan penyedia feed menghalang kegunaan | Semak terma setiap penyedia, sediakan feed alternatif dalam `feeds.js` |
+| Terma penggunaan penyedia feed menghalang kegunaan | Terma disemak 2 Dis 2026: semua penyedia mensyaratkan kegunaan bukan komersial atau penyelidikan (data adsb.lol: ODbL 1.0), jadi projek dilabel akademik dan sumber dikreditkan (lihat Kredit dan sumber data). Feed alternatif disediakan dalam `feeds.js` |
 | Feed utama gagal atau berubah format | Fallback automatik ke feed lain dan OpenSky, kegagalan dilog dalam `collector_runs` |
 | Had pengiraan percuma Neon (100 CU-jam sebulan) habis kerana cron kerap | **Berlaku** sekitar 29 Nov: DB, API dan collector terhenti kira-kira 35 jam. Kadens diturunkan kepada 15 minit (anggaran kira-kira 64 CU-jam sebulan, belum diukur) dan API dibetulkan supaya kekal hidup bila DB tiada (`20ed9cb`). Supabase kekal pilihan jika perlu berpindah |
 | Storan membesar (diukur sekitar 13,300 baris sehari, kira-kira 0.4 juta baris selepas 30 hari) | Retensi 30 hari selepas diringkaskan, semak saiz selepas seminggu |
@@ -86,3 +86,7 @@ Angka mewakili pesawat yang diperhatikan oleh feed ADS-B awam. Liputan bergantun
 **Kategori "Tidak dikenal pasti"**: kira-kira separuh pemerhatian tiada callsign, dan separuh lagi menggunakan nombor pendaftaran pesawat (9M-, N, T7-, VP-, VH-, HS-) sebagai callsign, iaitu penerbangan am dan jet korporat. Bukan syarikat penerbangan komersial yang tiada dalam pemetaan (semakan 19 Nov, 7 hari).
 
 Rekod top 10 ialah nilai tertinggi yang dilaporkan feed, bukan ukuran rasmi, dan tertakluk kepada ralat feed.
+
+## Kredit dan sumber data
+
+Terma penyedia feed disemak pada 2 Disember 2026 (ringkasan, bukan nasihat undang-undang): adsb.lol menerbitkan datanya di bawah ODbL 1.0, manakala airplanes.live, adsb.fi dan OpenSky Network membenarkan kegunaan bukan komersial atau penyelidikan sahaja, dan OpenSky meminta petikan. Oleh itu projek ini dilabel projek akademik, dan kredit penuh dipaparkan pada footer dashboard, dalam README serta pada nota "Sumber" dalam eksport PDF dan Excel. Peta menggunakan petak OpenStreetMap dengan atribusi. KenalLangit (projek berkaitan) memaut ke dashboard ini dan memaparkan waktu paling sibuk daripada API projek ini.

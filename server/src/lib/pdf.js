@@ -122,7 +122,7 @@ function hourlyReport(doc, { q, data, airport }) {
     ['Julat', `${dateText(q.from)} hingga ${dateText(q.to)} (masa Malaysia)`],
     ['Lapangan terbang', scope],
     ['Dijana pada', `${dateTimeText(new Date())} (masa Malaysia)`],
-    ['Sumber', 'Feed ADS-B awam. Angka ialah pesawat yang diperhatikan, bukan jumlah rasmi penerbangan.'],
+    ['Sumber', 'Feed ADS-B awam (adsb.lol, airplanes.live, adsb.fi, OpenSky Network). Angka ialah pesawat yang diperhatikan, bukan jumlah rasmi penerbangan.'],
   ]);
   if (!rows.length) { note(doc, 'Tiada data dalam julat ini.'); return; }
 
@@ -181,7 +181,7 @@ function airlinesReport(doc, { q, data }) {
   meta(doc, [
     ['Julat', `${dateText(q.from)} hingga ${dateText(q.to)} (masa Malaysia)`],
     ['Dijana pada', `${dateTimeText(new Date())} (masa Malaysia)`],
-    ['Sumber', 'Feed ADS-B awam. Angka ialah pesawat yang diperhatikan, bukan jumlah rasmi penerbangan.'],
+    ['Sumber', 'Feed ADS-B awam (adsb.lol, airplanes.live, adsb.fi, OpenSky Network). Angka ialah pesawat yang diperhatikan, bukan jumlah rasmi penerbangan.'],
   ]);
   if (!rows.length) { note(doc, 'Tiada data dalam julat ini.'); return; }
 

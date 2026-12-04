@@ -52,7 +52,7 @@ const sample = [
 ];
 
 describe('fetchAircraft', () => {
-  const opts = { gapMs: 0 };
+  const opts = { gapMs: 0, roundGapMs: 0 };
   it('guna feed pertama, nyahduplikasi antara wilayah, tapis luar sempadan', async () => {
     const fetchImpl = vi.fn(async () => ok(sample));
     const r = await fetchAircraft({ ...opts, fetchImpl });
@@ -82,6 +82,21 @@ describe('fetchAircraft', () => {
   it('lempar ralat bila semua feed gagal', async () => {
     const fetchImpl = vi.fn(async () => { throw new Error('down'); });
     await expect(fetchAircraft({ ...opts, fetchImpl })).rejects.toThrow(/Semua feed gagal/);
+  });
+  it('cuba pusingan kedua bila semua feed gagal pada pusingan pertama', async () => {
+    let calls = 0;
+    const fetchImpl = vi.fn(async () => {
+      calls += 1;
+      if (calls <= 4) return { ok: false, status: 429, json: async () => ({}) }; // 4 feed gagal sekali setiap satu
+      return ok(sample);
+    });
+    const r = await fetchAircraft({ ...opts, fetchImpl });
+    expect(r.source).toBe('adsb.lol');
+  });
+  it('rounds: 1 tidak mengulang', async () => {
+    const fetchImpl = vi.fn(async () => { throw new Error('down'); });
+    await expect(fetchAircraft({ ...opts, rounds: 1, fetchImpl })).rejects.toThrow(/Semua feed gagal/);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
   });
 });
 

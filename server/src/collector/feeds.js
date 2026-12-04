@@ -85,7 +85,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * Jarak antara panggilan >= gapMs kerana feed awam menghadkan ~1 req/s.
  * Pulang { source, aircraft } atau lempar Error jika semua feed gagal.
  */
-export async function fetchAircraft({ fetchImpl = fetch, feeds = [...FEEDS, OPENSKY], regions = REGIONS, gapMs = 1100, timeoutMs = 8000 } = {}) {
+async function fetchOnce({ fetchImpl = fetch, feeds = [...FEEDS, OPENSKY], regions = REGIONS, gapMs = 1100, timeoutMs = 8000 } = {}) {
   const errors = [];
   for (const feed of feeds) {
     try {
@@ -120,4 +120,17 @@ export async function fetchAircraft({ fetchImpl = fetch, feeds = [...FEEDS, OPEN
     }
   }
   throw new Error(`Semua feed gagal — ${errors.join('; ')}`);
+}
+
+/**
+ * Cuba semua feed (fetchOnce). Jika semuanya gagal (biasanya had kadar 429/403 yang sementara),
+ * tunggu roundGapMs dan cuba sekali lagi sebelum menyerah.
+ */
+export async function fetchAircraft({ rounds = 2, roundGapMs = 15000, ...opts } = {}) {
+  let lastError;
+  for (let round = 1; round <= rounds; round++) {
+    if (round > 1) await sleep(roundGapMs);
+    try { return await fetchOnce(opts); } catch (e) { lastError = e; }
+  }
+  throw lastError;
 }

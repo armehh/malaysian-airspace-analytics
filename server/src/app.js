@@ -22,6 +22,10 @@ export function createApp({ pool, config, collect = (p) => runCollection(p), mai
   app.use(express.json({ limit: '10kb' }));
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }));
 
+  // Ringan, tanpa DB: dipanggil berkala oleh penjadual supaya Render tidak menidurkan instance percuma
+  // (tidur selepas 15 minit tanpa trafik) dan Neon boleh kekal tidur. Jangan tambah query di sini.
+  app.get('/api/ping', (_req, res) => res.json({ ok: true }));
+
   app.get('/api/health', async (_req, res) => {
     try { await pool.query('SELECT 1'); res.json({ ok: true }); }
     catch { res.status(503).json({ ok: false }); }

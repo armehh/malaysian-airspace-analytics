@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 export type Overview = {
+  collecting?: boolean; // API sedang mengambil snapshot baharu
   latest: null | {
     takenAt: string; aircraft: number; airlines: number;
     highest: { callsign: string | null; icao24: string; alt_m: number } | null;

@@ -12,16 +12,17 @@ const LABEL = (expr) => `to_char(${expr}, 'YYYY-MM-DD"T"HH24:MI')`;
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 
-export function statsRouter(pool) {
+export function statsRouter(pool, { isCollecting = () => false } = {}) {
   const r = Router();
 
   r.get('/airports', (_req, res) => res.json({ airports: AIRPORTS }));
 
   // Ringkasan semasa + trend 24 jam berbanding paras biasa pada jam yang sama.
+  // Trend berakhir pada snapshot terakhir, bukan now(), supaya carta tidak kosong jika collector terhenti.
   r.get('/overview', wrap(async (_req, res) => {
     const latest = (await pool.query(
       'SELECT id, taken_at, aircraft_count FROM snapshots ORDER BY taken_at DESC LIMIT 1')).rows[0];
-    if (!latest) return res.json({ latest: null, trend: [] });
+    if (!latest) return res.json({ latest: null, trend: [], collecting: isCollecting() });
 
     const [summary, highest, fastest, trend] = await Promise.all([
       pool.query(`SELECT count(DISTINCT airline)::int AS airlines FROM observations WHERE snapshot_id=$1 AND airline IS NOT NULL`, [latest.id]),
@@ -30,15 +31,16 @@ export function statsRouter(pool) {
       pool.query(`
         WITH recent AS (
           SELECT date_trunc('hour', taken_at) AS h, avg(aircraft_count)::float AS avg_aircraft, count(*)::int AS snapshots
-          FROM snapshots WHERE taken_at >= now() - interval '24 hours' GROUP BY 1),
+          FROM snapshots WHERE taken_at >= $1::timestamptz - interval '24 hours' GROUP BY 1),
         usual AS (
           SELECT extract(hour FROM taken_at AT TIME ZONE '${TZ}')::int AS hod, avg(aircraft_count)::float AS usual_aircraft
-          FROM snapshots WHERE taken_at >= now() - interval '15 days' AND taken_at < now() - interval '24 hours' GROUP BY 1)
+          FROM snapshots WHERE taken_at >= $1::timestamptz - interval '30 days' AND taken_at < $1::timestamptz - interval '24 hours' GROUP BY 1)
         SELECT ${LABEL(`recent.h AT TIME ZONE '${TZ}'`)} AS hour_myt, recent.avg_aircraft, recent.snapshots, usual.usual_aircraft
         FROM recent LEFT JOIN usual ON usual.hod = extract(hour FROM recent.h AT TIME ZONE '${TZ}')::int
-        ORDER BY recent.h`),
+        ORDER BY recent.h`, [latest.taken_at]),
     ]);
     res.json({
+      collecting: isCollecting(),
       latest: {
         takenAt: latest.taken_at,
         aircraft: latest.aircraft_count,

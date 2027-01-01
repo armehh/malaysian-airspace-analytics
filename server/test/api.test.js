@@ -49,10 +49,11 @@ describe.skipIf(!url)('API + collector (Postgres sebenar)', () => {
       expect((await pool.query('SELECT count(*)::int n FROM observations')).rows[0].n).toBe(2);
       expect((await pool.query('SELECT ok FROM collector_runs')).rows[0].ok).toBe(true);
     });
-    it('feed gagal → 502, tiada snapshot, larian dilog', async () => {
+    it('feed gagal → 200 dengan ok:false, tiada snapshot, larian dilog', async () => {
       const failing = createApp({ pool, config: { collectorSecret: SECRET, corsOrigin: '*', cacheTtlMs: 0 },
         collect: (p) => runCollection(p, { fetcher: async () => { throw new Error('semua feed gagal'); } }) });
-      await request(failing).post('/api/collect').set('x-collector-secret', SECRET).expect(502);
+      const res = await request(failing).post('/api/collect').set('x-collector-secret', SECRET).expect(200);
+      expect(res.body.ok).toBe(false);
       expect((await pool.query('SELECT count(*)::int n FROM snapshots')).rows[0].n).toBe(0);
       const run = (await pool.query('SELECT ok, error FROM collector_runs')).rows[0];
       expect(run.ok).toBe(false);
@@ -119,6 +120,15 @@ describe.skipIf(!url)('API + collector (Postgres sebenar)', () => {
       const r = await request(app).get('/api/stats/overview').expect(200);
       expect(r.body.latest).toMatchObject({ aircraft: 1, airlines: 1 });
       expect(r.body.latest.highest.callsign).toBe('MAS370');
+    });
+    it('overview: trend berakhir pada snapshot terakhir walaupun data sudah lama, dengan paras biasa 30 hari', async () => {
+      await pool.query('TRUNCATE snapshots CASCADE');
+      await pool.query(`INSERT INTO snapshots(taken_at, source, aircraft_count) VALUES
+        (now() - interval '60 days', 't', 10), (now() - interval '60 days 2 hours', 't', 20), (now() - interval '80 days', 't', 30)`);
+      const r = await request(app).get('/api/stats/overview').expect(200);
+      expect(r.body.trend.map((t) => t.avgAircraft)).toEqual([20, 10]);
+      expect(r.body.trend[1].usualAircraft).toBe(30);
+      expect(r.body.collecting).toBe(false);
     });
     it('collector: kadar kejayaan', async () => {
       await pool.query(`INSERT INTO collector_runs(ok) VALUES (true),(true),(false)`);

@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { statsRouter } from './routes/stats.js';
 import { cacheMiddleware } from './lib/cache.js';
-import { runCollection } from './collector/collect.js';
+import { createCollector } from './collector/service.js';
 import { runMaintenance } from './maintenance.js';
 
 function safeEqual(a, b) {
@@ -14,7 +14,7 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
-export function createApp({ pool, config, collect = (p) => runCollection(p), maintain = (p) => runMaintenance(p) }) {
+export function createApp({ pool, config, collect, collector = createCollector({ pool, collect }), maintain = (p) => runMaintenance(p) }) {
   const app = express();
   app.set('trust proxy', 1); // Render berada di belakang proksi
   app.use(helmet());
@@ -31,15 +31,21 @@ export function createApp({ pool, config, collect = (p) => runCollection(p), mai
     catch { res.status(503).json({ ok: false }); }
   });
 
-  // Dipanggil oleh penjadual luaran (cron-job.org / GitHub Actions) setiap 5 minit.
+  // Dipanggil oleh penjadual luaran (cron-job.org) setiap 15 minit.
+  // Kegagalan feed atau DB dipulangkan sebagai 200 dengan ok:false (direkodkan dalam collector_runs / log), dan larian
+  // yang melebihi collectWaitMs diteruskan di latar belakang dengan 202. cron-job.org menamatkan permintaan selepas
+  // 30 saat dan melumpuhkan job selepas kegagalan berulang, jadi gangguan sementara tidak boleh kelihatan sebagai ralat.
   app.post('/api/collect', async (req, res, next) => {
     try {
       if (!config.collectorSecret) return res.status(503).json({ error: 'COLLECTOR_SECRET belum ditetapkan' });
       const given = req.get('x-collector-secret');
       if (!given || !safeEqual(given, config.collectorSecret)) return res.status(401).json({ error: 'Tidak dibenarkan' });
-      const result = await collect(pool);
-      // 200 walaupun feed gagal: penjadual tidak perlu cuba semula; kegagalan sudah dilog.
-      res.status(result.ok || result.skipped ? 200 : 502).json(result);
+      let timer;
+      const timeout = new Promise((r) => { timer = setTimeout(r, config.collectWaitMs ?? 20_000, null); });
+      const result = await Promise.race([collector.run(), timeout]);
+      clearTimeout(timer);
+      if (result) res.json(result);
+      else res.status(202).json({ accepted: true });
     } catch (e) { next(e); }
   });
 
@@ -52,7 +58,7 @@ export function createApp({ pool, config, collect = (p) => runCollection(p), mai
       res.json(await maintain(pool));
     } catch (e) { next(e); }
   });
-  app.use('/api/stats', cacheMiddleware(config.cacheTtlMs), statsRouter(pool));
+  app.use('/api/stats', cacheMiddleware(config.cacheTtlMs), statsRouter(pool, { isCollecting: collector.isRunning }));
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Tidak ditemui' }));
   // eslint-disable-next-line no-unused-vars

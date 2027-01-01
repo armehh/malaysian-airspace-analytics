@@ -11,7 +11,7 @@ export function cacheMiddleware(ttlMs) {
     }
     const json = res.json.bind(res);
     res.json = (body) => {
-      if (res.statusCode === 200) {
+      if (res.statusCode === 200 && !body?.collecting) { // jangan simpan respons semasa data sedang dikemas kini
         if (store.size > 500) store.delete(store.keys().next().value);
         store.set(key, { body, expires: Date.now() + ttlMs });
       }

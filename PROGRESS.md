@@ -1,6 +1,6 @@
 # Progress Projek
 
-Dikemas kini: **1 Disember 2026**
+Dikemas kini: **1 Januari 2027**
 Rujukan pantas untuk menyambung kerja pada bila-bila masa.
 
 ## Ringkasan
@@ -83,6 +83,8 @@ Setiap `git push` ke `main` mencetus deploy semula perkhidmatan berkaitan (API b
 - **Ujian**: server 69 lulus dengan Postgres (di komputer tanpa Postgres, ujian bergantung DB dilangkau dan dijalankan oleh CI), client 37 lulus, `tsc` dan `vite build` bersih. CI #39 (`33b46a2`) hijau.
 
 ## Isu diketahui dan hutang teknikal
+
+- **Collector terhenti sejak kira-kira 7 Dis 2026 (kira-kira 25 hari data hilang).** Punca yang paling mungkin, belum disahkan dalam sejarah cron-job.org: pusingan feed kedua (`59dec84`) boleh memanjangkan `/api/collect` melebihi had masa 30 saat cron-job.org, dan kegagalan feed memberi 502, jadi job dilumpuhkan selepas kegagalan berulang. Dibetulkan: kegagalan memberi 200 dengan `ok:false`, larian melebihi 20 saat memberi 202 dan diteruskan di latar belakang, dan pengawas (`server/src/collector/service.js`) mengumpul sendiri jika tiada larian selama 18 minit selagi servis terjaga. **Job `airspace-collect` masih perlu didayakan semula secara manual**, kerana servis percuma Render tidur tanpa trafik. Oleh sebab kegagalan kini memberi 200, pantau kadar kejayaan melalui `/api/stats/collector`, bukan status cron.
 
 - **Gangguan Neon 29 Nov hingga 1 Dis (kira-kira 35 jam data hilang).** Kuota pengiraan percuma habis (banner "Limit reached", set semula sekitar 1 Dis 07:50 MYT). `migrate()` melempar ralat 53000 semasa permulaan dan meruntuhkan servis Render, dan cron-job.org melumpuhkan `airspace-collect` selepas kegagalan berulang. Dibetulkan dengan `20ed9cb`, collector didayakan semula secara manual pada 1 Dis (Test Run 200). Data ADS-B awam tidak boleh diambil semula, jadi jurang kekal sebagai jurang. Maintenance 04:00 turut gagal semasa gangguan: dijangka pulih sendiri pada larian 2 Dis 04:00 (laluan pemulihan `88b04ba`), **sahkan 200 OK dan `max(hour)` bergerak maju**.
 - **Kadar kejayaan feed rendah (kira-kira 67% pada 1 Dis).** Feed: adsb.lol, airplanes.live, adsb.fi, opensky. Kegagalan terakhir: 429 / 403 / 429 / timeout. `/api/collect` memberi 502 hanya bila keempat-empat gagal. Bukan ralat kod. Dijangka berkurang pada 15 minit. Jika masih rendah: jarakkan panggilan antara wilayah atau tambah feed ketiga.
@@ -193,3 +195,4 @@ Jangan jalankan ini jika `DATABASE_URL` tempatan menunjuk ke Neon production, me
 - **21 hingga 25 Nov 2026**: eksport PDF dan menu "Muat turun" hidup. Carta jam dengan jurang (`f956f64`, `00ac3a2`). Rekod top 10 dan panel Ringkasan (`93d65c8`, `b897147`). Tangkapan skrin README (`38ee6b4`).
 - **29 Nov hingga 1 Dis 2026**: kuota pengiraan Neon habis, API tumbang dan collector terhenti kira-kira 35 jam. Pembetulan ketahanan API (`20ed9cb`, 30 Nov). Neon pulih 1 Dis, cron didayakan semula secara manual.
 - **1 Dis 2026**: keputusan kadens 5 minit kepada 15 minit. Jangkaan snapshot mengikut kadens (`33b46a2`), CI #39 hijau dan Render Live. Kadar kejayaan feed kira-kira 67% (had kadar luar). Cron belum ditukar.
+- **1 Jan 2027**: collector tahan gangguan (200/202 dan pengawas), Ringkasan memaparkan umur data dan trend terakhir bila data lama, paras biasa daripada 30 hari, dashboard dwibahasa (butang EN/BM atau `?lang=en`), menu telefon dikemaskan.

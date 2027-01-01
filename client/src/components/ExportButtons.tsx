@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { EXPORT_OPTIONS, exportUrl, type CsvParams } from '../lib/csvUrl';
+import { useLang } from '../lib/i18n';
 import '../csvButton.css';
 
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 /** Satu butang "Muat turun" dengan menu Excel, CSV dan PDF. Menu ditutup bila klik di luar atau tekan Esc. */
 export default function ExportButtons(params: CsvParams) {
+  const { t } = useLang();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -51,10 +53,10 @@ export default function ExportButtons(params: CsvParams) {
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onButtonKey}
       >
-        Muat turun <i className="expmenu__caret" aria-hidden="true" />
+        {t('Muat turun', 'Download')} <i className="expmenu__caret" aria-hidden="true" />
       </button>
       {open && (
-        <div className="expmenu__list" role="menu" aria-label="Format muat turun">
+        <div className="expmenu__list" role="menu" aria-label={t('Format muat turun', 'Download format')}>
           {EXPORT_OPTIONS.map((o, i) => (
             <a
               key={o.format}

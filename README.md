@@ -22,6 +22,8 @@ Penjadual luaran digunakan kerana pelan percuma Render tidur bila tiada perminta
 
 ## Ciri semasa
 
+- **Dwibahasa**: Bahasa Malaysia dan English (butang EN/BM, atau pautan dengan `?lang=en`). Fail eksport kekal dalam Bahasa Malaysia
+- **Pulih sendiri**: jika penjadual luaran berhenti, server mengumpul data sendiri selagi ia terjaga, dan dashboard menunjukkan dengan jelas bila data sudah lama
 - **Collector**: mengambil snapshot pesawat dari tiga wilayah (Semenanjung, Sarawak, Sabah) dengan fallback antara beberapa feed
 - **Ringkasan**: bilangan pesawat sekarang, syarikat penerbangan, pesawat tertinggi dan terlaju, trend 24 jam, status collector
 - **Lapangan terbang**: ranking, carta setiap jam (jam tanpa data ditunjukkan sebagai garis terputus), dan grid corak mingguan (hari × jam) bagi setiap lapangan terbang
@@ -111,7 +113,7 @@ Server tempatan memerlukan `server/.env` (salin `.env.example`; `CORS_ORIGIN=htt
 
 | Kaedah | Laluan | Fungsi |
 |---|---|---|
-| POST | `/api/collect` | Ambil snapshot (perlu header `x-collector-secret`) |
+| POST | `/api/collect` | Ambil snapshot (perlu header `x-collector-secret`). 200 dengan `ok:false` jika feed atau DB gagal, 202 jika larian melebihi 20 saat |
 | POST | `/api/maintenance` | Ringkas data ke `hourly_stats` dan padam `observations` lebih 30 hari (perlu header `x-collector-secret`) |
 | GET | `/api/health` | Semak hidup + sambungan DB (503 jika DB tidak tersedia, proses kekal hidup) |
 | GET | `/api/stats/overview` | Ringkasan terkini + trend 24 jam vs paras biasa |
@@ -228,7 +230,7 @@ npm run build
 
 CI (`.github/workflows/ci.yml`) menjalankan dua job: `server` (ujian dengan Postgres 16) dan `client` (`npm ci`, `npm test`, `npm run build`).
 
-Keputusan terakhir (1 Dis 2026): server 69 ujian lulus dengan Postgres (tanpa Postgres, ujian bergantung DB dilangkau dan dijalankan oleh CI), client 37 lulus, CI #39 hijau. Tiada ujian server khusus untuk `records.js` dalam repo lagi.
+Keputusan terakhir (1 Jan 2027): server 81 ujian lulus dengan Postgres (tanpa Postgres, ujian bergantung DB dilangkau dan dijalankan oleh CI), client 41 lulus. Tiada ujian server khusus untuk `records.js` dalam repo lagi.
 
 ## Kredit dan sumber data
 
